@@ -9,6 +9,7 @@ const STOP = 0.008;
 const TARGET = 0.009;
 
 const closes: number[] = [];
+let previousBarTime: number | undefined;
 let peak = 0;
 let exitPending = false;
 
@@ -19,6 +20,9 @@ await runBars({
 
     const close = Number(bar.c);
     const previous = closes.at(-1);
+    // A move across a missing minute is not a one-minute rebound.
+    const consecutive = previousBarTime !== undefined && bar.t - previousBarTime === 60_000;
+    previousBarTime = bar.t;
     closes.push(close);
     if (closes.length > LOOKBACK + 1) closes.shift();
     if (state.warmingUp) return [];
@@ -37,7 +41,7 @@ await runBars({
 
     peak = 0;
     exitPending = false;
-    if (closes.length <= LOOKBACK || previous === undefined || close <= previous) return [];
+    if (closes.length <= LOOKBACK || !consecutive || previous === undefined || close <= previous) return [];
 
     const low = Math.min(...closes);
     const high = Math.max(...closes);
